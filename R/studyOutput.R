@@ -11,7 +11,7 @@ studyOutput <- function(outputFolder, regeneratePlpPlots = TRUE) {
   runFolders <- runFolders[file.exists(file.path(runFolders, "plpResult", "runPlp.rds"))]
   
   runFolders <- runFolders[-grep("XGBoost", runFolders)] # Fix to remove XGBoost results for MIE abstract.
-
+  
   if (length(runFolders) == 0) {
     stop("studyOutput: no PLP results found in ", outputFolder)
   }
@@ -20,11 +20,11 @@ studyOutput <- function(outputFolder, regeneratePlpPlots = TRUE) {
   summaryResults <- summarizeResults(runFolders, regeneratePlpPlots)
   saveRDS(summaryResults, file.path(outputFolder, "summaryResults.rds"))
   utils::write.csv(summaryResults$featureImportanceAll,
-                  file.path(outputFolder, "feature_importance_by_run.csv"), row.names = FALSE)
+                   file.path(outputFolder, "feature_importance_by_run.csv"), row.names = FALSE)
   
   # Create plots
-  # summaryResults <- readRDS(file.path(paste0(root,"/",outputFolder), "summaryResults.rds"))
-  plotResults(summaryResults, paste0(root,"/",outputFolder))
+  # summaryResults <- readRDS(file.path(outputFolder, "summaryResults.rds"))
+  plotResults(summaryResults, outputFolder)
 }
 
 # Collect output helpers
@@ -245,7 +245,7 @@ conditionalMentionRates <- function(matched, exposure, covariates) {
     dplyr::left_join(counts, by = "covariateId") |>
     dplyr::left_join(unsupported, by = "covariateId") |>
     dplyr::mutate(dplyr::across(c(mentionCount, exposureCount, unsupportedMentionCount), ~dplyr::coalesce(.x, 0L)),
-      covariateValue = dplyr::if_else(exposureCount > 0, mentionCount / exposureCount, NA_real_))
+                  covariateValue = dplyr::if_else(exposureCount > 0, mentionCount / exposureCount, NA_real_))
 }
 
 confusionRates <- function(data, threshold) {
@@ -469,7 +469,7 @@ createConsistencyPlot <- function(summaryResults, outputFolder, deviationThresho
   
   # Fix to include existing score.
   spreadData <- rbind(spreadData, list("CHADS2", "existing", 1, 2, 0.0), list("CHADS2", "existing", 2, 3, 0.0), list("CHADS2", "existing", 3, 4, 0.0))
- 
+  
   modelSummary <- spreadData |>
     dplyr::group_by(plp, model) |>
     dplyr::summarise(
@@ -479,7 +479,7 @@ createConsistencyPlot <- function(summaryResults, outputFolder, deviationThresho
       .groups = "drop"
     ) |>
     dplyr::mutate(label = sprintf("%.1f%%", pctHighDeviation))
-    
+  
   # Fix to include existing score.
   # modelSummary <- rbind(modelSummary, list("CHADS2", "existing", 14465, 0, 0.0, "0.0%"))
   
@@ -493,7 +493,7 @@ createConsistencyPlot <- function(summaryResults, outputFolder, deviationThresho
     ggplot2::labs(title = "Consistency", x = "Model", y = "Prediction range") +
     ggplot2::theme_minimal() +
     ggplot2::theme(axis.text.x = ggplot2::element_text(angle = 30, hjust = 1), legend.position = "none",
-      panel.grid = ggplot2::element_blank())
+                   panel.grid = ggplot2::element_blank())
   ggplot2::ggsave(filename = file.path(outputFolder, "consistency_plot.png"), plot = plot, width = 8, height = 6, dpi = 300)
   plot
 }
@@ -657,12 +657,12 @@ selectThresholdFeatures <- function(features, mentionThreshold = 0.2, minExposur
       else TRUE) |>
     dplyr::ungroup() |>
     dplyr::mutate(selected = eligible & is.finite(covariateValue) &
-      ifelse(importanceType == "mention_frequency", covariateValue >= mentionThreshold,
-             abs(covariateValue) > 0))
+                    ifelse(importanceType == "mention_frequency", covariateValue >= mentionThreshold,
+                           abs(covariateValue) > 0))
 }
 
 createStabilityPlot <- function(summaryResults, outputFolder, mentionThreshold = 0.2, minExposure = 20,
-                               fileStem = "interpretability_stability") {
+                                fileStem = "interpretability_stability") {
   features <- selectThresholdFeatures(summaryResults$featureImportanceAll, mentionThreshold, minExposure)
   utils::write.csv(features, file.path(outputFolder, paste0(fileStem, "_selection_by_run.csv")), row.names = FALSE)
   stability <- features |>
@@ -686,7 +686,7 @@ createStabilityPlot <- function(summaryResults, outputFolder, mentionThreshold =
     dplyr::filter(model == "existing") |>
     dplyr::distinct(plp, covariates) |>
     dplyr::mutate(model = "existing", stability = 1, medianSelected = 5,
-      eligibleFeatures = 5)
+                  eligibleFeatures = 5)
   stability <- stability |>
     dplyr::filter(model != "existing") |>
     dplyr::bind_rows(existingRows)
@@ -695,8 +695,8 @@ createStabilityPlot <- function(summaryResults, outputFolder, mentionThreshold =
   plot <- ggplot2::ggplot(stability, ggplot2::aes(model, stability, fill = model)) +
     ggplot2::geom_col(na.rm = TRUE) +
     ggplot2::geom_text(ggplot2::aes(y = dplyr::coalesce(stability, 0),
-      label = ifelse(is.na(stability), "Unavailable",
-                     paste0("Median # features: ", medianSelected))), vjust = -0.4, size = 3) +
+                                    label = ifelse(is.na(stability), "Unavailable",
+                                                   paste0("Median # features: ", medianSelected))), vjust = -0.4, size = 3) +
     ggplot2::facet_wrap(~plp) +
     ggplot2::scale_fill_manual(values = studyPlotPalette) +
     ggplot2::labs(title = "Interpretability", x = "Model", y = "Nogueira stability") +
@@ -705,7 +705,7 @@ createStabilityPlot <- function(summaryResults, outputFolder, mentionThreshold =
     #                     "%\nLLM eligibility: ≥ ", minExposure, " exposed patients in every run")) +
     ggplot2::theme_minimal() +
     ggplot2::theme(axis.text.x = ggplot2::element_text(angle = 30, hjust = 1), legend.position = "none",
-      panel.grid = ggplot2::element_blank())
+                   panel.grid = ggplot2::element_blank())
   ggplot2::ggsave(file.path(outputFolder, paste0(fileStem, ".png")), plot, width = 10, height = 6, dpi = 300)
   plot
 }
@@ -721,7 +721,7 @@ createFeatureHeatmap <- function(summaryResults, outputFolder, topN = 20) {
       grid <- merge(data.frame(iteration = unique(.x$iteration)), ref, by = NULL)
       grid <- dplyr::left_join(grid, .x, by = c("iteration", "covariateId", "covariateName"))
       grid$covariateValue[is.na(grid$covariateValue) &
-        !grid$iteration %in% .x$iteration[is.na(.x$covariateValue)]] <- 0
+                            !grid$iteration %in% .x$iteration[is.na(.x$covariateValue)]] <- 0
       grid |>
         dplyr::group_by(covariateId, covariateName) |>
         dplyr::summarise(frequency = if (all(is.na(covariateValue))) NA_real_ else
@@ -736,7 +736,7 @@ createFeatureHeatmap <- function(summaryResults, outputFolder, topN = 20) {
   heatmapData <- heatmapData |>
     dplyr::semi_join(top, by = c("plp", "covariates", "covariateId")) |>
     dplyr::mutate(measure = ifelse(importanceType == "mention_frequency",
-      "LLM: mention rate when feature supplied", "Model: proportion of runs selecting feature"))
+                                   "LLM: mention rate when feature supplied", "Model: proportion of runs selecting feature"))
   utils::write.csv(heatmapData, file.path(outputFolder, "interpretability_feature_heatmap.csv"), row.names = FALSE)
   plot <- ggplot2::ggplot(heatmapData, ggplot2::aes(model, covariateName, fill = frequency)) +
     ggplot2::geom_tile(color = "white") +
@@ -777,7 +777,7 @@ createExplanationConsistencyPlot <- function(summaryResults, outputFolder) {
     ggplot2::scale_fill_manual(values = studyPlotPalette) +
     ggplot2::coord_cartesian(ylim = c(0, 1)) +
     ggplot2::labs(title = "Same-patient explanation consistency", x = "LLM",
-      y = "Mean pairwise Jaccard overlap", subtitle = "Both risk-increasing and protective mentions; at least two matched explanations") +
+                  y = "Mean pairwise Jaccard overlap", subtitle = "Both risk-increasing and protective mentions; at least two matched explanations") +
     ggplot2::theme_minimal() + ggplot2::theme(legend.position = "none")
   ggplot2::ggsave(file.path(outputFolder, "interpretability_patient_consistency.png"), plot, width = 10, height = 6, dpi = 300)
   plot
