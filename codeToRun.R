@@ -74,8 +74,9 @@ for (plp in plptasks) {
   #models <- c("LASSO")
   
   for (m in models) {
-    #iterations_m <- ifelse(m != "ExistingScore", iterations, 1) # turn of to run multiple iterations for existing score models
-    
+    #iterations_m <- ifelse(m != "ExistingScore", iterations, 1) # turn off to run multiple iterations for existing score models
+    iterations_m <- iterations
+
     for (i in 1:iterations_m) {
       runModels(
         plp = plp,
