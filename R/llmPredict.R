@@ -14,7 +14,8 @@ setLLM <- function(model_name,
     format_typeobject=format_typeobject,
     temperature=temperature,
     max_tokens=max_tokens,
-    parallel=parallel
+    parallel=parallel,
+    conditional_score_plpResult_file=NULL,
   )
   
   attr(param, "settings") <- list(
@@ -58,6 +59,7 @@ fitLLM <- function(trainData, modelSettings, search = "adaptive", analysisId, ..
                    modelSettings = modelSettings,
                    splitSettings = attr(trainData, "metaData")$splitSettings, 
                    sampleSettings = attr(trainData, "metaData")$sampleSettings), 
+                   conditional_score_plpResult_file = param$conditional_score_plpResult_file,
                  trainDetails = NULL,
                  covariateImportance = NULL
   )
@@ -113,7 +115,16 @@ predictLLM <- function(plpModel, data, cohort){
     summarise(text=paste0(text, collapse = "\n")) %>%
     ungroup() %>%
     mutate(text=paste0("## CLNICAL DATA\n", text))
- 
+
+  ## Conditional: Add the value of the existing score or the value of predicted probability from the supervised model.
+  # Load the predictions, and merge with the covariates_texts dataframe on rowId. Then, add a new section to the text prompt that includes the predicted probability.
+  if(!is.null(plpModel$modelDesign$modelSettings$param$conditional_score_plpResult_file)) {
+    plpResults<-PatientLevelPrediction::loadPlpResult(file.path(plpModel$modelDesign$modelSettings$param$conditional_score_plpResult_file))
+    covariates_texts<-covariates_texts %>%
+      left_join(plpResults$prediction, by = join_by(rowId)) %>%
+      mutate(text=paste0(text, "\n\n### CONDITIONAL SCORE\nThe predicted probability of the outcome is: ", round(value, 4)))
+  }
+
   chat<-chat_openai(
     model = plpModel$modelDesign$modelSettings$param$model_name,
     #model = "qwen3.8",
